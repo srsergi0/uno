@@ -1,0 +1,755 @@
+<template>
+  <div class="page">
+    <stack if="{{!started}}" class="screen">
+      <image class="bg-full" src="/resources/base/media/cards/bg_menu.png"></image>
+      <div class="hit-single" @click="startSingle"></div>
+      <div class="hit-multi" @click="startMulti"></div>
+    </stack>
+
+    <stack if="{{gameOver}}" class="screen">
+      <image class="bg-full" src="/resources/base/media/cards/bg_gameover.png"></image>
+      <text class="win-title">{{gameMode === 'multi' ? 'PLAYER ' + winner + ' WINS' : (winner === 0 ? 'VICTORY' : 'BOT ' + winner + ' WINS')}}</text>
+      <div class="win-line"></div>
+      <text class="win-detail">{{wins[0]}}W - {{wins[1]}}L</text>
+      <image class="btn-playagain" src="/resources/base/media/cards/btn_playagain.png" @click="restartGame"></image>
+    </stack>
+
+    <div if="{{started && gameMode === 'single'}}" class="game">
+      <div class="bot-top">
+        <text class="top-label">B1{{opponents[0].length}}</text>
+        <image class="top-card-bot" for="{{c in opponents[0]}}" src="{{cardBackImg}}"></image>
+      </div>
+
+      <div class="color-strip" style="background-color: {{currentColorHex}}"></div>
+
+      <div class="mid-area">
+        <div class="mid-side">
+          <text class="side-label">B2&#10;{{opponents[1].length}}</text>
+          <image class="side-card" for="{{c in opponents[1]}}" src="{{cardBackImg}}"></image>
+        </div>
+        <div class="mid-center">
+          <image class="top-card" src="{{discardImg}}"></image>
+          <text class="last-play">{{lastPlay}}</text>
+        </div>
+        <div class="mid-side">
+          <text class="side-label">B3&#10;{{opponents[2].length}}</text>
+          <image class="side-card" for="{{c in opponents[2]}}" src="{{cardBackImg}}"></image>
+        </div>
+      </div>
+
+      <div class="info-bar">
+        <image class="deck-icon" src="{{deckImg}}"></image>
+        <text class="deck-count">{{deckCount}}</text>
+        <text class="info-turn" if="{{turn > 0}}">◀ B{{turn}}</text>
+        <text class="info-turn" if="{{turn === 0}}">▶ YOU</text>
+        <text class="info-dir" if="{{dir === -1}}">⟳</text>
+      </div>
+
+      <div class="msg-popup" if="{{msg}}">
+        <text class="msg-text">{{msg}}</text>
+      </div>
+
+      <div class="picker-overlay" if="{{showColorPicker}}">
+        <image class="picker-title-img" src="/resources/base/media/cards/btn_pickcolor.png"></image>
+        <div class="picker-row">
+          <div class="pick-btn pick-rojo" @click="pickColor('r')"></div>
+          <div class="pick-btn pick-azul" @click="pickColor('b')"></div>
+          <div class="pick-btn pick-verde" @click="pickColor('g')"></div>
+          <div class="pick-btn pick-amarillo" @click="pickColor('y')"></div>
+        </div>
+      </div>
+
+      <div class="hand-area">
+        <div class="hand-row2" if="{{hand.length > 7}}">
+          <image class="card-sm" for="{{c in handRow2}}" src="{{c.card.img}}" @click="playCard(c.idx)"></image>
+        </div>
+        <div class="hand-row1">
+          <image class="card-sm" for="{{c in handRow1}}" src="{{c.card.img}}" @click="playCard(c.idx)"></image>
+        </div>
+      </div>
+
+      <div class="act-row-img">
+        <image class="btn-img" src="/resources/base/media/cards/btn_draw.png" @click="drawCard"></image>
+        <image class="btn-img" src="/resources/base/media/cards/btn_pass.png" @click="passTurn"></image>
+        <image class="btn-img" src="/resources/base/media/cards/btn_uno.png" @click="sayUno" if="{{hand.length === 1}}"></image>
+      </div>
+    </div>
+
+    <div if="{{started && gameMode === 'multi' && mpActive === 1}}" class="game">
+      <div class="mp-top-back">
+        <text class="top-label">P2 ({{p2Hand.length}})</text>
+        <image class="top-card-bot" for="{{c in p2Hand}}" src="{{cardBackImg}}"></image>
+      </div>
+
+      <div class="color-strip" style="background-color: {{currentColorHex}}"></div>
+
+      <div class="mid-area-mp">
+        <div class="mid-center">
+          <image class="top-card" src="{{discardImg}}"></image>
+          <text class="last-play">{{lastPlay}}</text>
+          <image class="color-card" src="{{colorCardImg}}" if="{{colorCardImg}}"></image>
+        </div>
+      </div>
+
+      <div class="hand-area">
+        <div class="hand-row2" if="{{handRow2.length > 0}}">
+          <image class="card-sm" for="{{c in handRow2}}" src="{{c.card.img}}" @click="playCard(c.idx)"></image>
+        </div>
+        <div class="hand-row1">
+          <image class="card-sm" for="{{c in handRow1}}" src="{{c.card.img}}" @click="playCard(c.idx)"></image>
+        </div>
+      </div>
+
+      <div class="info-bar">
+        <image class="deck-icon" src="{{deckImg}}"></image>
+        <text class="deck-count">{{deckCount}}</text>
+        <image if="{{mpPhase === 'pass'}}" class="turn-img-pass" src="/resources/base/media/cards/btn_passturn.png"></image>
+        <text class="info-dir" if="{{dir === -1}}">⟳</text>
+      </div>
+
+      <div if="{{mpPhase === 'play' && !hasDrawn}}" class="act-row-img">
+        <image class="btn-img" src="/resources/base/media/cards/btn_draw.png" @click="drawCard"></image>
+        <image class="btn-img" src="/resources/base/media/cards/btn_uno.png" @click="sayUno" if="{{hand.length === 1}}"></image>
+      </div>
+      <div if="{{mpPhase === 'play' && hasDrawn}}" class="act-row-img">
+        <image class="btn-img" src="/resources/base/media/cards/btn_done.png" @click="passTurn"></image>
+      </div>
+      <div if="{{mpPhase === 'pass'}}" class="act-row-img">
+        <image class="btn-img-wide" src="/resources/base/media/cards/btn_passturn.png" @click="mpSwitchView"></image>
+      </div>
+
+      <div class="msg-popup" if="{{msg}}">
+        <text class="msg-text">{{msg}}</text>
+      </div>
+
+      <div class="picker-overlay" if="{{showColorPicker}}">
+        <image class="picker-title-img" src="/resources/base/media/cards/btn_pickcolor.png"></image>
+        <div class="picker-row">
+          <div class="pick-btn pick-rojo" @click="pickColor('r')"></div>
+          <div class="pick-btn pick-azul" @click="pickColor('b')"></div>
+          <div class="pick-btn pick-verde" @click="pickColor('g')"></div>
+          <div class="pick-btn pick-amarillo" @click="pickColor('y')"></div>
+        </div>
+      </div>
+    </div>
+
+    <div if="{{started && gameMode === 'multi' && mpActive === 2}}" class="game">
+      <div if="{{mpPhase === 'play' && !hasDrawn}}" class="act-row-p2">
+        <image class="btn-img" src="/resources/base/media/cards/btn_draw_rot.png" @click="drawCard"></image>
+        <image class="btn-img" src="/resources/base/media/cards/btn_uno_rot.png" @click="sayUno" if="{{p2Hand.length === 1}}"></image>
+      </div>
+      <div if="{{mpPhase === 'play' && hasDrawn}}" class="act-row-p2">
+        <image class="btn-img" src="/resources/base/media/cards/btn_done_rot.png" @click="passTurn"></image>
+      </div>
+      <div if="{{mpPhase === 'pass'}}" class="act-row-p2">
+        <image class="btn-img-wide" src="/resources/base/media/cards/btn_passturn_rot.png" @click="mpSwitchView"></image>
+      </div>
+
+      <div class="hand-area">
+        <div class="hand-row2" if="{{p2HandRow2.length > 0}}">
+          <image class="card-sm" for="{{c in p2HandRow2}}" src="{{c.card.rotImg}}" @click="playCard(c.idx)"></image>
+        </div>
+        <div class="hand-row1">
+          <image class="card-sm" for="{{c in p2HandRow1}}" src="{{c.card.rotImg}}" @click="playCard(c.idx)"></image>
+        </div>
+      </div>
+
+      <div class="color-strip" style="background-color: {{currentColorHex}}"></div>
+
+      <div class="mid-area-mp">
+        <div class="mid-center">
+          <image class="top-card" src="{{discardImg}}"></image>
+          <text class="last-play">{{lastPlay}}</text>
+          <image class="color-card" src="{{colorCardImg}}" if="{{colorCardImg}}"></image>
+        </div>
+      </div>
+
+      <div class="mp-back-area">
+        <text class="top-label">P1 ({{hand.length}})</text>
+        <image class="top-card-bot" for="{{c in hand}}" src="{{cardBackImg}}"></image>
+      </div>
+
+      <div class="info-bar">
+        <image class="deck-icon" src="{{deckImg}}"></image>
+        <text class="deck-count">{{deckCount}}</text>
+        <image if="{{mpPhase === 'play'}}" class="turn-img" src="/resources/base/media/cards/btn_p2_rot.png"></image>
+        <image if="{{mpPhase === 'pass'}}" class="turn-img-pass" src="/resources/base/media/cards/btn_pass_turn_rot.png"></image>
+        <text class="info-dir" if="{{dir === -1}}">⟳</text>
+      </div>
+
+      <div class="msg-popup" if="{{msg}}">
+        <text class="msg-text">{{msg}}</text>
+      </div>
+
+      <div class="picker-overlay" if="{{showColorPicker}}">
+        <image class="picker-title-img" src="/resources/base/media/cards/btn_pickcolor_rot.png"></image>
+        <div class="picker-row">
+          <div class="pick-btn pick-rojo" @click="pickColor('r')"></div>
+          <div class="pick-btn pick-azul" @click="pickColor('b')"></div>
+          <div class="pick-btn pick-verde" @click="pickColor('g')"></div>
+          <div class="pick-btn pick-amarillo" @click="pickColor('y')"></div>
+        </div>
+      </div>
+    </div>
+    <div if="{{started && gameMode === 'multi' && showOverlay && !catchUno && overlayNext === 1}}" class="mp-overlay" @click="dismissOverlay">
+      <text class="overlay-text">PUSH TO SHOW</text>
+    </div>
+    <div if="{{started && gameMode === 'multi' && showOverlay && !catchUno && overlayNext === 2}}" class="mp-overlay" @click="dismissOverlay">
+      <image class="overlay-img" src="/resources/base/media/cards/overlay_push_rot.png"></image>
+    </div>
+    <div if="{{started && gameMode === 'multi' && showOverlay && catchUno}}" class="mp-overlay">
+      <text class="catch-text">DID THEY SAY UNO?</text>
+      <div class="catch-row">
+        <text class="catch-yes" @click="catchUnoYes">YES +2</text>
+        <text class="catch-no" @click="catchUnoNo">NO</text>
+      </div>
+    </div>
+  </div>
+</template>
+
+<script>
+import vibrator from '@system.vibrator'
+
+var COLORS = ['r','b','g','y']
+var CNAME = { r:'red', b:'blue', g:'green', y:'yellow' }
+var CHEX = { r:'#e74c3c', b:'#3498db', g:'#2ecc71', y:'#f1c40f' }
+
+function cardFile(card) {
+  if (!card) return 'reservadelacarta.png'
+  if (!card.c) {
+    if (card.v === '+4') return 'mas4.png'
+    return 'multicolor.png'
+  }
+  var m = { r:'rojo', b:'azul', g:'verde', y:'amarillo' }
+  var v = card.v
+  if (v === 'skip') return 'saltarturno_' + m[card.c] + '.png'
+  if (v === 'rev') return 'reversa_' + m[card.c] + '.png'
+  if (v === '+2') return 'mas2_' + m[card.c] + '.png'
+  return v + '_' + m[card.c] + '.png'
+}
+
+function cardFileRot(card) {
+  return cardFile(card).replace('.png', '_rot.png')
+}
+
+function Card(v, c) { this.v = v; this.c = c }
+
+function makeDeck() {
+  var d = []
+  for (var ci = 0; ci < 4; ci++) {
+    var co = COLORS[ci]
+    d.push(new Card(0, co))
+    for (var n = 1; n <= 9; n++) { d.push(new Card(n, co)); d.push(new Card(n, co)) }
+    d.push(new Card('skip', co)); d.push(new Card('skip', co))
+    d.push(new Card('rev', co)); d.push(new Card('rev', co))
+    d.push(new Card('+2', co)); d.push(new Card('+2', co))
+  }
+  for (var w = 0; w < 4; w++) d.push(new Card('w', null))
+  for (var w4 = 0; w4 < 4; w4++) d.push(new Card('+4', null))
+  return d
+}
+
+function shuffle(d) {
+  for (var i = d.length - 1; i > 0; i--) {
+    var j = Math.floor(Math.random() * (i + 1)); var t = d[i]; d[i] = d[j]; d[j] = t
+  }
+  return d
+}
+
+function match(a, b) {
+  if (!a || !b) return false
+  return a.c === b.c || a.v === b.v || (a.v === 'w' || a.v === '+4' || b.v === 'w' || b.v === '+4')
+}
+
+function bestColor(hand) {
+  var cnt = { r:0, b:0, g:0, y:0 }
+  for (var i = 0; i < hand.length; i++) if (hand[i].c) cnt[hand[i].c]++
+  var max = 0; var best = 'r'
+  for (var cc in cnt) { if (cnt[cc] > max) { max = cnt[cc]; best = cc } }
+  return best
+}
+
+export default {
+  data: {
+    started: false, gameOver: false,
+    deck: [], discard: [], hand: [], opponents: [],
+    turn: 0, dir: 1, deckCount: 0,
+    winner: -1, wins: [0,0],
+    discardImg: '/resources/base/media/cards/reservadelacarta.png',
+    deckImg: '/resources/base/media/cards/reservadelacarta.png',
+    cardBackImg: '/resources/base/media/cards/reservadelacarta.png',
+    lastPlay: '', msg: '',
+    showColorPicker: false, pendingWildIdx: -1,
+    colorCardImg: '',
+    currentColorHex: '#555',
+    handRow1: [], handRow2: [],
+    gameMode: 'single',
+    p2Hand: [],
+    p2HandRow1: [], p2HandRow2: [],
+    mpActive: 1,
+    mpPhase: 'play',
+    pendingWildPlayer: 0,
+    showOverlay: false,
+    hasDrawn: false,
+    saidUno: false,
+    catchUno: false,
+    catchTarget: 0,
+    overlayNext: 1,
+  },
+
+  startSingle() {
+    this.gameMode = 'single'
+    this.wins = [0, 0]
+    this.setupGame(true)
+    this.refresh()
+    if (this.turn > 0) this.botLoop()
+  },
+
+  startMulti() {
+    this.gameMode = 'multi'
+    this.wins = [0, 0]
+    this.p2Hand = []
+    this.mpActive = 1
+    this.mpPhase = 'play'
+    this.pendingWildPlayer = 0
+    this.setupGame(false)
+    this.refresh()
+  },
+
+  restartGame() {
+    if (this.gameMode === 'multi') this.startMulti()
+    else this.startSingle()
+  },
+
+  setupGame(withBots) {
+    var d = shuffle(makeDeck())
+    this.deck = d
+    this.discard = []
+    this.hand = []
+    this.turn = 0
+    this.dir = 1
+    this.started = true
+    this.gameOver = false
+    this.msg = ''
+    this.winner = -1
+    this.showColorPicker = false
+    this.pendingWildIdx = -1
+    this.lastPlay = 'UNO!'
+
+    if (withBots) {
+      this.opponents = []
+      for (var i = 0; i < 7; i++) this.hand.push(d.pop())
+      for (var o = 0; o < 3; o++) {
+        var h = []
+        for (var j = 0; j < 7; j++) h.push(d.pop())
+        this.opponents.push(h)
+      }
+    } else {
+      for (var i = 0; i < 7; i++) this.hand.push(d.pop())
+      for (var i = 0; i < 7; i++) this.p2Hand.push(d.pop())
+    }
+
+    var first = d.pop()
+    while (first.v === 'w' || first.v === '+4') { this.discard.unshift(first); first = d.pop() }
+    this.discard.push(first)
+    this.deckCount = d.length
+  },
+
+  nextP() {
+    var n = this.gameMode === 'multi' ? 2 : 4
+    this.turn = (this.turn + this.dir + n) % n
+  },
+
+  reshuffle() {
+    if (this.discard.length <= 1) return
+    var top = this.discard.pop()
+    while (this.discard.length > 0) this.deck.push(this.discard.pop())
+    this.discard.push(top)
+    shuffle(this.deck)
+  },
+
+  giveCards(pid, n) {
+    for (var i = 0; i < n; i++) {
+      if (this.deck.length === 0) this.reshuffle()
+      if (this.deck.length === 0) return
+      var c = this.deck.pop()
+      if (pid === 0) this.hand.push(c)
+      else if (this.gameMode === 'multi') this.p2Hand.push(c)
+      else this.opponents[pid - 1].push(c)
+    }
+  },
+
+  cardsOfPlayer(pid) {
+    if (this.gameMode === 'multi') {
+      return pid === 0 ? this.hand.length : (this.p2Hand ? this.p2Hand.length : 0)
+    }
+    return pid === 0 ? this.hand.length : (this.opponents[pid-1] ? this.opponents[pid-1].length : 99)
+  },
+
+  doEffects(v) {
+    if (v === 'skip') { this.nextP(); this.nextP() }
+    else if (v === 'rev') {
+      if (this.gameMode === 'multi') { this.nextP(); this.nextP() }
+      else { this.dir *= -1; this.nextP() }
+    }
+    else if (v === '+2') { this.nextP(); this.giveCards(this.turn, 2); this.nextP() }
+    else if (v === '+4') { this.nextP(); this.giveCards(this.turn, 4); this.nextP() }
+    else this.nextP()
+  },
+
+  refresh() {
+    var top = this.discard[this.discard.length - 1]
+    this.discardImg = '/resources/base/media/cards/' + (this.gameMode === 'multi' && this.mpActive === 2 ? cardFileRot(top) : cardFile(top))
+    this.currentColorHex = top && top.c ? (CHEX[top.c] || '#555') : '#555'
+    for (var i = 0; i < this.hand.length; i++) this.hand[i].img = '/resources/base/media/cards/' + cardFile(this.hand[i])
+    this.handRow1 = []; this.handRow2 = []
+    for (var i = 0; i < this.hand.length; i++) {
+      if (i < 7) this.handRow1.push({ card: this.hand[i], idx: i })
+      else this.handRow2.push({ card: this.hand[i], idx: i })
+    }
+    if (this.gameMode === 'multi') {
+      for (var i = 0; i < this.p2Hand.length; i++) {
+        this.p2Hand[i].img = '/resources/base/media/cards/' + cardFile(this.p2Hand[i])
+        this.p2Hand[i].rotImg = '/resources/base/media/cards/' + cardFileRot(this.p2Hand[i])
+      }
+      this.p2HandRow1 = []; this.p2HandRow2 = []
+      for (var i = 0; i < this.p2Hand.length; i++) {
+        if (i < 7) this.p2HandRow1.push({ card: this.p2Hand[i], idx: i })
+        else this.p2HandRow2.push({ card: this.p2Hand[i], idx: i })
+      }
+    }
+    this.deckCount = this.deck.length
+  },
+
+  playCard(idx) {
+    if (this.showColorPicker) return
+    if (this.gameMode === 'multi') {
+      if (this.mpPhase !== 'play') return
+      var pIdx = this.mpActive === 1 ? 0 : 1
+      if (this.turn !== pIdx) return
+    } else {
+      if (this.turn !== 0) return
+    }
+    var hand = this.gameMode === 'multi' ? (this.mpActive === 1 ? this.hand : this.p2Hand) : this.hand
+    if (this.gameMode === 'multi' && this.hasDrawn && idx !== hand.length - 1) return
+    var card = hand[idx]
+    var top = this.discard[this.discard.length - 1]
+    if (!match(card, top)) return
+    var isWild = card.c === 'w' || !card.c
+    if (isWild) {
+      this.pendingWildIdx = idx
+      this.pendingWildPlayer = this.gameMode === 'multi' ? this.mpActive : 0
+      this.showColorPicker = true
+      return
+    }
+    this.commitPlay(idx, card, hand)
+  },
+
+  pickColor(col) {
+    if (this.pendingWildIdx < 0) return
+    var idx = this.pendingWildIdx
+    var hand
+    if (this.gameMode === 'multi' && this.pendingWildPlayer > 0) {
+      hand = this.pendingWildPlayer === 1 ? this.hand : this.p2Hand
+    } else {
+      hand = this.hand
+    }
+    var card = hand[idx]
+    card.c = col
+    this.showColorPicker = false
+    this.pendingWildIdx = -1
+    this.pendingWildPlayer = 0
+    var rot = this.gameMode === 'multi' && this.mpActive === 2 ? '_rot' : ''
+    this.colorCardImg = '/resources/base/media/cards/cartadecoloressinnumero_' + col + rot + '.png'
+    this.commitPlay(idx, card, hand)
+  },
+
+  commitPlay(idx, card, hand) {
+    var who = (hand === this.p2Hand) ? 'P2' : (this.gameMode === 'multi' ? 'P1' : '')
+    hand.splice(idx, 1)
+    this.discard.push(card)
+    this.lastPlay = who ? (who + ': ') : ''
+    this.lastPlay += (CNAME[card.c] || '') + ' ' + card.v + (card.v === 'w' ? '★' : '')
+    this.doEffects(card.v)
+    this.refresh()
+    vibrator.vibrate({ mode: 'short' })
+
+    if (hand.length === 0) {
+      if (this.gameMode === 'multi' && !this.saidUno) {
+        this.catchUno = true
+        this.catchTarget = this.mpActive
+      } else {
+        this.gameOver = true
+        if (this.gameMode === 'multi') {
+          this.winner = this.mpActive
+          if (this.mpActive === 1) this.wins[0]++
+          else this.wins[1]++
+        } else {
+          this.winner = 0
+          this.wins[0]++
+        }
+      }
+      return
+    }
+
+    if (this.gameMode === 'multi') {
+      this.hasDrawn = false
+      var pIdx = this.mpActive === 1 ? 0 : 1
+      if (this.turn !== pIdx) this.mpPhase = 'pass'
+    } else if (this.turn > 0) {
+      setTimeout(function() { this.botLoop() }.bind(this), 600)
+    }
+  },
+
+  drawCard() {
+    if (this.gameMode === 'multi') {
+      if (this.mpPhase !== 'play' || this.showColorPicker || this.hasDrawn) return
+      var pIdx = this.mpActive === 1 ? 0 : 1
+      if (this.turn !== pIdx) return
+    } else {
+      if (this.turn !== 0 || this.showColorPicker) return
+    }
+    if (this.deck.length === 0) this.reshuffle()
+    if (this.deck.length === 0) return
+    var hand = this.gameMode === 'multi' ? (this.mpActive === 1 ? this.hand : this.p2Hand) : this.hand
+    hand.push(this.deck.pop())
+    this.refresh()
+    vibrator.vibrate({ mode: 'short' })
+    if (this.gameMode === 'multi') {
+      this.hasDrawn = true
+    } else {
+      this.nextP()
+      if (this.turn > 0) setTimeout(function() { this.botLoop() }.bind(this), 400)
+    }
+  },
+
+  passTurn() {
+    if (this.gameMode === 'multi') {
+      if (this.mpPhase !== 'play' || this.showColorPicker) return
+      var pIdx = this.mpActive === 1 ? 0 : 1
+      if (this.turn !== pIdx) return
+    } else {
+      if (this.turn !== 0 || this.showColorPicker) return
+    }
+    this.hasDrawn = false
+    this.saidUno = false
+    this.nextP()
+    if (this.gameMode === 'multi') {
+      this.mpPhase = 'pass'
+    } else if (this.turn > 0) {
+      setTimeout(function() { this.botLoop() }.bind(this), 400)
+    }
+  },
+
+  mpSwitchView() {
+    if (this.mpPhase !== 'pass') return
+    this.overlayNext = this.mpActive === 1 ? 2 : 1
+    this.showOverlay = true
+  },
+
+  dismissOverlay() {
+    this.showOverlay = false
+    this.mpActive = this.mpActive === 1 ? 2 : 1
+    this.mpPhase = 'play'
+    this.hasDrawn = false
+    this.saidUno = false
+    this.refresh()
+  },
+
+  catchUnoYes() {
+    this.giveCards(this.catchTarget === 1 ? 0 : 1, 2)
+    this.catchUno = false
+    this.catchTarget = 0
+    this.saidUno = false
+    this.hasDrawn = false
+    this.showOverlay = false
+    this.mpActive = this.mpActive === 1 ? 2 : 1
+    this.mpPhase = 'play'
+    this.refresh()
+  },
+
+  catchUnoNo() {
+    this.gameOver = true
+    this.winner = this.catchTarget
+    if (this.catchTarget === 1) this.wins[0]++
+    else this.wins[1]++
+    this.catchUno = false
+    this.catchTarget = 0
+    this.saidUno = false
+    this.showOverlay = false
+  },
+
+  sayUno() {
+    this.saidUno = true
+  },
+
+  botLoop() {
+    if (this.gameOver) return
+    if (this.turn === 0) return
+    this.msg = ''
+    var bi = this.turn - 1
+    var bh = this.opponents[bi]
+    var top = this.discard[this.discard.length - 1]
+
+    var byColor = []; var byNumber = []; var wilds = []; var plus4s = []
+    for (var i = 0; i < bh.length; i++) {
+      var c = bh[i]
+      if (!match(c, top)) continue
+      if (c.v === '+4') plus4s.push(i)
+      else if (!c.c) wilds.push(i)
+      else if (c.c === top.c) byColor.push(i)
+      else byNumber.push(i)
+    }
+
+    var chosen = -1
+    if (byColor.length > 0) chosen = this.pickSmart(bh, byColor)
+    else if (byNumber.length > 0) chosen = this.pickSmart(bh, byNumber)
+    else if (plus4s.length > 0) chosen = plus4s[0]
+    else if (wilds.length > 0) chosen = wilds[0]
+
+    if (chosen >= 0) {
+      var played = bh[chosen]
+      var isWild = played.c === 'w' || !played.c
+      if (isWild) played.c = bestColor(bh)
+
+      bh.splice(chosen, 1)
+      this.discard.push(played)
+      this.lastPlay = 'BOT' + (bi+1) + ': ' + (CNAME[played.c] || '') + ' ' + played.v
+      this.doEffects(played.v)
+
+      if (bh.length === 0) { this.gameOver = true; this.winner = bi + 1; this.wins[1]++; this.refresh(); return }
+      this.refresh()
+      if (!this.gameOver && this.turn > 0) setTimeout(function() { this.botLoop() }.bind(this), 600)
+      return
+    }
+
+    if (this.deck.length === 0) this.reshuffle()
+    if (this.deck.length > 0) {
+      var drawn = this.deck.pop()
+      bh.push(drawn)
+      if (match(drawn, top)) {
+        bh.pop()
+        var isW = drawn.c === 'w' || !drawn.c
+        if (isW) drawn.c = bestColor(bh)
+        this.discard.push(drawn)
+        this.lastPlay = 'BOT' + (bi+1) + ': ' + (CNAME[drawn.c] || '') + ' ' + drawn.v
+        this.doEffects(drawn.v)
+        if (bh.length === 0) { this.gameOver = true; this.winner = bi + 1; this.wins[1]++; this.refresh(); return }
+      } else { this.nextP() }
+    } else { this.nextP() }
+
+    this.refresh()
+    if (!this.gameOver && this.turn > 0) setTimeout(function() { this.botLoop() }.bind(this), 600)
+  },
+
+  pickSmart(hand, candidates) {
+    var best = -1; var bs = -999
+    for (var p = 0; p < candidates.length; p++) {
+      var ci = candidates[p]; var c = hand[ci]; var s = 0
+      if (c.v === '+2') {
+        s = 35
+        var next = (this.turn + this.dir + 4) % 4
+        var nc = this.cardsOfPlayer(next)
+        if (nc <= 2) s += 60
+        else if (nc <= 4) s += 25
+      } else if (c.v === 'skip') {
+        s = 28
+        var next2 = (this.turn + this.dir + 4) % 4
+        var nc2 = this.cardsOfPlayer(next2)
+        if (nc2 <= 2) s += 60
+        else if (nc2 <= 4) s += 25
+      } else if (c.v === 'rev') {
+        s = 20
+        var after = (this.turn - this.dir + 4) % 4
+        var ac = this.cardsOfPlayer(after)
+        if (ac <= 2) s -= 40
+        else s += 5
+      } else {
+        s = parseInt(c.v) || 0
+      }
+      if (s > bs) { bs = s; best = ci }
+    }
+    return best
+  },
+}
+</script>
+
+<style>
+.page { width: 100%; height: 100%; flex-direction: column; background-color: #0a0a0a; }
+.screen { width: 100%; height: 100%; }
+.bg-full { width: 100%; height: 100%; }
+.hit-single { left: 80px; top: 355px; width: 305px; height: 54px; }
+.hit-multi { left: 80px; top: 414px; width: 305px; height: 54px; }
+.win-icon { left: 203px; top: 25px; width: 60px; height: 60px; font-size: 48px; }
+.win-title { left: 83px; top: 150px; width: 300px; height: 40px; font-size: 26px; color: #f1c40f; font-weight: bold; text-align: center; }
+.win-line { left: 193px; top: 200px; width: 80px; height: 2px; background-color: #f1c40f; border-radius: 1px; opacity: 0.4; }
+.win-detail { left: 183px; top: 363px; width: 100px; height: 30px; font-size: 16px; color: #888; text-align: center; }
+.btn-playagain { left: 103px; top: 420px; width: 260px; height: 50px; }
+
+.game { width: 100%; height: 100%; flex-direction: column; padding: 0 4px; box-sizing: border-box; }
+
+.bot-top { width: 100%; height: 34px; flex-shrink: 0; flex-direction: row; justify-content: center; align-items: center; background-color: #111; border-bottom: 1px solid #222; }
+.top-label { font-size: 10px; color: #aaa; margin-right: 4px; }
+.top-card-bot { width: 12px; height: 18px; margin: 0 1px; flex-shrink: 0; object-fit: contain; }
+
+.color-strip { width: 100%; height: 4px; flex-shrink: 0; }
+
+.mid-area { flex: 1; flex-direction: row; }
+.mid-side { width: 36px; flex-direction: column; align-items: center; justify-content: center; background-color: #0e0e0e; border-left: 1px solid #1a1a1a; border-right: 1px solid #1a1a1a; }
+.side-label { font-size: 9px; color: #666; text-align: center; margin-bottom: 4px; lines: 2; }
+.side-card { width: 10px; height: 16px; margin: 1px 0; flex-shrink: 0; object-fit: contain; }
+.mid-center { flex: 1; flex-direction: column; align-items: center; justify-content: center; }
+
+.top-card { width: 80px; height: 124px; margin-bottom: 4px; }
+.last-play { font-size: 11px; color: #888; }
+.color-card { width: 40px; height: 60px; margin-top: 4px; }
+
+.info-bar { width: 100%; height: 24px; flex-shrink: 0; flex-direction: row; align-items: center; background-color: #0e0e0e; padding: 0 6px; border-top: 1px solid #222; border-bottom: 1px solid #222; }
+.deck-icon { width: 12px; height: 18px; }
+.deck-count { font-size: 10px; color: #888; margin-left: 3px; }
+.info-turn { font-size: 10px; color: #f1c40f; margin-left: 6px; }
+.info-dir { font-size: 13px; color: #f1c40f; margin-left: 5px; }
+
+.msg-popup { position: absolute; left: 0; top: 0; width: 100%; height: 100%; align-items: center; justify-content: center; background-color: rgba(0,0,0,0.75); z-index: 10; }
+.msg-text { font-size: 20px; color: #fff; font-weight: bold; }
+
+.picker-overlay { position: absolute; left: 0; top: 0; width: 100%; height: 100%; flex-direction: column; align-items: center; justify-content: center; background-color: rgba(0,0,0,0.85); z-index: 20; }
+.picker-title-img { width: 200px; height: 36px; margin-bottom: 24px; }
+.picker-row { flex-direction: row; justify-content: center; }
+.pick-btn { width: 58px; height: 58px; border-radius: 29px; border: 3px solid #fff; margin: 0 9px; }
+.pick-rojo { background-color: #e74c3c; }
+.pick-azul { background-color: #3498db; }
+.pick-verde { background-color: #2ecc71; }
+.pick-amarillo { background-color: #f1c40f; }
+
+.hand-area { flex-shrink: 0; background-color: #111; border-top: 1px solid #222; flex-direction: column; padding: 4px 0; }
+.hand-row1 { flex-direction: row; justify-content: center; height: 88px; }
+.hand-row2 { flex-direction: row; justify-content: center; height: 88px; }
+.card-sm { width: 56px; height: 88px; margin: 0 3px; flex-shrink: 0; }
+
+.mp-back-area { width: 100%; height: 34px; flex-shrink: 0; flex-direction: row; justify-content: center; align-items: center; background-color: #111; border-top: 1px solid #222; border-bottom: 1px solid #222; }
+
+.act-row { width: 100%; height: 40px; flex-direction: row; justify-content: center; align-items: center; flex-shrink: 0; border-top: 1px solid #222; }
+.act-btn { width: 80px; height: 34px; border-radius: 17px; background-color: #222; color: #aaa; font-size: 14px; font-weight: bold; text-align: center; margin: 0 4px; }
+.act-p { background-color: #2a2a2a; color: #777; }
+.act-uno { background-color: #e74c3c; color: #fff; }
+
+.pass-turn-btn { width: auto; padding: 0 20px; height: 34px; border-radius: 17px; background-color: #2980b9; color: #fff; font-size: 14px; font-weight: bold; text-align: center; }
+
+.act-row-img { width: 100%; height: 40px; flex-shrink: 0; flex-direction: row; justify-content: center; align-items: center; }
+.act-row-p2 { width: 100%; height: 40px; flex-shrink: 0; flex-direction: row; justify-content: center; align-items: center; }
+.btn-img { width: 80px; height: 34px; margin: 0 4px; flex-shrink: 0; }
+.btn-img-wide { width: 100px; height: 34px; margin: 0 4px; flex-shrink: 0; }
+.turn-img { width: 40px; height: 24px; margin-left: 6px; }
+.turn-img-pass { width: 60px; height: 24px; margin-left: 6px; }
+.mp-overlay { position: absolute; left: 0; top: 0; width: 100%; height: 100%; background-color: #000; z-index: 100; flex-direction: column; align-items: center; justify-content: center; }
+.overlay-img { width: 100%; height: 100%; }
+.overlay-text { font-size: 18px; color: #fff; font-weight: bold; }
+.catch-text { font-size: 20px; color: #fff; font-weight: bold; margin-bottom: 30px; }
+.catch-row { flex-direction: row; justify-content: center; }
+.catch-yes { width: 120px; height: 44px; border-radius: 22px; background-color: #e74c3c; color: #fff; font-size: 16px; font-weight: bold; text-align: center; margin: 0 8px; }
+.catch-no { width: 120px; height: 44px; border-radius: 22px; background-color: #2a2a2a; color: #888; font-size: 16px; font-weight: bold; text-align: center; margin: 0 8px; }
+
+.mp-top-back { width: 100%; height: 34px; flex-shrink: 0; flex-direction: row; justify-content: center; align-items: center; background-color: #111; border-bottom: 1px solid #222; }
+.mid-area-mp { flex: 1; flex-direction: column; align-items: center; justify-content: center; }
+</style>

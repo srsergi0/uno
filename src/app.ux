@@ -1,0 +1,6 @@
+<script>
+export default {
+  onCreate() { console.info('[UNO] started') },
+  onDestroy() { console.info('[UNO] stopped') }
+}
+</script>
