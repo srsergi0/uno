@@ -14,6 +14,8 @@ build/
 *.rpk
 *.gz
 *.zip
+# But keep the bundled card asset
+!UnoCards.zip
 
 # AIoT / Vela / QuickApp
 .temp_*/
